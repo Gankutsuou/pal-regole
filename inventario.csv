@@ -1,3 +1,4 @@
 ﻿hostname;ip;ruolo
 pal-web01;10.99.1.14;web
 pal-db01;10.99.1.23;database
+pal-app01;10.99.1.31;applicazione
