@@ -4,3 +4,4 @@ pal-db01;10.99.1.23;database
 pal-app01;10.99.1.32;applicazione
 pal-db02;10.99.1.24;database
 pal-app02;10.99.1.33;applicazione
+pal-web02;10.99.1.15;web
