@@ -12,6 +12,15 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/blocca-push.mjs\""
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-dangerous-git.sh\""
+          }
+        ]
       }
     ]
   }
