@@ -1,0 +1,14 @@
+name: Controllo
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  marcatori:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Nessun marcatore di conflitto
+        run: |
+          if git grep -nE '^(<<<<<<< |>>>>>>> )' -- '*.csv' '*.md'; then
+            echo "ERRORE: marcatori di conflitto"; exit 1
+          fi
