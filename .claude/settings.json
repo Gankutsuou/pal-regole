@@ -1,8 +1,18 @@
 {
   "permissions": {
-    "ask": [
-      "Bash(git push *)",
-      "PowerShell(git push *)"
+    "ask": ["Bash(git push *)", "PowerShell(git push *)"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/blocca-push.mjs\""
+          }
+        ]
+      }
     ]
   }
 }
