@@ -30,4 +30,4 @@ Un dato è mancante se sopra è vuoto o è rimasto il segnaposto con il simbolo 
 
 ## Risposta finale
 
-Riporta ramo, commit, riga aggiunta ed esito del revisore (OK o ERRORE) con le differenze trovate. Se l'esito è ERRORE, non correggere: lascia la decisione all'utente.
+Riporta ramo, commit e riga aggiunta. Poi incolla per intero il ritorno del revisore, senza riassumerlo: esito, file letti, numero di host, differenze e note. Se l'esito è ERRORE, non correggere: lascia la decisione all'utente.
