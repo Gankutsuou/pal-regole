@@ -10,13 +10,14 @@ const SEGNAPOSTO = "[DA CONFERMARE]";
 const RETE = "10.99.1.";
 const OTTETTO = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
 const IPV4 = new RegExp(`^${OTTETTO}(?:\\.${OTTETTO}){3}$`);
+const HOSTNAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i;
 
 function controlla(testo) {
   const problemi = [];
   const errore = (riga, descrizione) => problemi.push({ riga, descrizione, avviso: false });
   const avviso = (riga, descrizione) => problemi.push({ riga, descrizione: `avviso: ${descrizione}`, avviso: true });
 
-  if (testo.startsWith("﻿")) testo = testo.slice(1);
+  if (testo.startsWith("\uFEFF")) testo = testo.slice(1);
   else errore(1, "manca il BOM UTF-8 a inizio file");
 
   const righe = testo.split(/\r?\n/);
@@ -28,12 +29,14 @@ function controlla(testo) {
     errore(1, `intestazione "${intestazione}", attesa "${INTESTAZIONE}"`);
   }
 
+  if (!righe.slice(1).some((r) => r.trim() !== "")) errore(1, "nessuna riga host dopo l'intestazione");
+
   const nomi = INTESTAZIONE.split(SEPARATORE);
   const visti = { hostname: new Map(), ip: new Map() };
   let controllate = 0;
 
   const controllaDuplicato = (campo, valore, riga) => {
-    const chiave = valore.trim().toLowerCase();
+    const chiave = valore.toLowerCase();
     const prima = visti[campo].get(chiave);
     if (prima === undefined) visti[campo].set(chiave, riga);
     else errore(riga, `${campo} ${valore} duplicato, già alla riga ${prima}`);
@@ -54,18 +57,21 @@ function controlla(testo) {
       return;
     }
 
-    const [hostname, ip, ruolo] = campi;
     campi.forEach((valore, n) => {
       if (valore.trim() === "") errore(riga, `campo ${nomi[n]} vuoto`);
+      else if (valore !== valore.trim()) errore(riga, `campo ${nomi[n]} con spazi all'inizio o alla fine`);
     });
+    // Gli spazi sono già segnalati: il resto si controlla sul valore pulito.
+    const [hostname, ip, ruolo] = campi.map((valore) => valore.trim());
 
     for (const [campo, valore] of [["hostname", hostname], ["ip", ip]]) {
-      if (valore.trim() === "") continue;
+      if (valore === "") continue;
       if (valore.includes(SEGNAPOSTO)) {
         errore(riga, `${SEGNAPOSTO} nel campo ${campo}, ammesso solo nel ruolo`);
         continue;
       }
       if (campo === "ip") controllaIp(valore, riga);
+      else if (!HOSTNAME.test(valore)) errore(riga, `hostname "${valore}" non valido`);
       controllaDuplicato(campo, valore, riga);
     }
 

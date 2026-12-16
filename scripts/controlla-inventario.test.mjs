@@ -3,13 +3,13 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SCRIPT = fileURLToPath(new URL("./controlla-inventario.mjs", import.meta.url));
-const BOM = "﻿";
+const BOM = "\uFEFF";
 const TESTA = "hostname;ip;ruolo";
 const WEB = "pal-web01;10.99.1.14;web";
 const DB = "pal-db01;10.99.1.23;database";
@@ -53,6 +53,18 @@ test("file vuoto", () =>
   verifica("", 1, [
     "prova.csv#1: manca il BOM UTF-8 a inizio file",
     `prova.csv#1: intestazione "", attesa "${TESTA}"`,
+    "prova.csv#1: nessuna riga host dopo l'intestazione",
+    esito(0, 3),
+  ]));
+test("nessuna riga host: solo BOM e intestazione, con e senza a capo", () => {
+  const attese = ["prova.csv#1: nessuna riga host dopo l'intestazione", esito(0, 1)];
+  verifica(csv(), 1, attese);
+  verifica(csv().trimEnd(), 1, attese);
+});
+test("nessuna riga host: dopo l'intestazione solo una riga vuota", () =>
+  verifica(csv(""), 1, [
+    "prova.csv#1: nessuna riga host dopo l'intestazione",
+    "prova.csv#2: riga vuota",
     esito(0, 2),
   ]));
 
@@ -70,10 +82,35 @@ test("campi vuoti", () =>
     esito(3, 3),
   ]));
 
+for (const [riga, campo] of [
+  [" pal-x;10.99.1.40;web", "hostname"],
+  ["pal-x ;10.99.1.40;web", "hostname"],
+  ["pal-x; 10.99.1.40;web", "ip"],
+  ["pal-x;10.99.1.40\t;web", "ip"],
+  ["pal-x;10.99.1.40; web", "ruolo"],
+  ["pal-x;10.99.1.40;web ", "ruolo"],
+]) {
+  test(`spazi attorno a un campo: ${JSON.stringify(riga)}`, () =>
+    verifica(csv(riga), 1, [`prova.csv#2: campo ${campo} con spazi all'inizio o alla fine`, esito(1, 1)]));
+}
+test("gli spazi non nascondono un duplicato", () =>
+  verifica(csv(WEB, "pal-web01 ;10.99.1.15;web"), 1, [
+    "prova.csv#3: campo hostname con spazi all'inizio o alla fine",
+    "prova.csv#3: hostname pal-web01 duplicato, già alla riga 2",
+    esito(2, 2),
+  ]));
+test("spazio interno ammesso nel ruolo", () => verifica(csv("pal-x;10.99.1.40;web server"), 0, [esito(1, 0)]));
+
+for (const hostname of ["pal_web01", "pal web01", "pal.web01", "-pal", "pal-", "-", "pàl"]) {
+  test(`hostname rifiutato: "${hostname}"`, () =>
+    verifica(csv(`${hostname};10.99.1.40;web`), 1, [`prova.csv#2: hostname "${hostname}" non valido`, esito(1, 1)]));
+}
+test("hostname ammessi: un carattere, maiuscole, trattini interni", () =>
+  verifica(csv("a;10.99.1.40;web", "PAL-1;10.99.1.41;web", "pal--x;10.99.1.42;web"), 0, [esito(3, 0)]));
+
 for (const [ip, descrizione] of [
   ["10.99.1.256", 'IP "10.99.1.256" non valido'],
   ["10.99.1.014", 'IP "10.99.1.014" non valido'],
-  ["10.99.1.14 ", 'IP "10.99.1.14 " non valido'],
   ["abc", 'IP "abc" non valido'],
   ["10.99.2.14", "IP 10.99.2.14 fuori da 10.99.1.0/24"],
   ["10.99.1.0", "IP 10.99.1.0 è l'indirizzo di rete"],
@@ -128,6 +165,13 @@ test("file mancante, cartella e byte non UTF-8: exit 2", () => {
     assert.equal(r.exit, 2, file);
     assert.deepEqual(r.righe, [], file);
     assert.match(r.stderr, motivo);
+  }
+});
+
+test("il BOM nei sorgenti è scritto come escape, non come carattere invisibile", () => {
+  for (const file of [SCRIPT, fileURLToPath(import.meta.url)]) {
+    const sorgente = readFileSync(file, "utf8");
+    assert.ok(!sorgente.includes(BOM), `carattere invisibile in ${file}`);
   }
 });
 
